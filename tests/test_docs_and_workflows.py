@@ -35,13 +35,39 @@ def _parse_job_blocks(workflow_text: str) -> dict[str, str]:
 
 
 def _job_needs(job_body: str) -> set[str]:
-    match = re.search(r"^\s+needs:\s*(.+)$", job_body, re.MULTILINE)
-    if not match:
-        return set()
-    raw = match.group(1).strip()
-    if raw.startswith("[") and raw.endswith("]"):
-        return {item.strip().strip("'\"") for item in raw[1:-1].split(",") if item.strip()}
-    return {raw.strip("'\"")}
+    lines = job_body.splitlines()
+    for idx, line in enumerate(lines):
+        match = re.match(r"^(\s+)needs:\s*(.*)$", line)
+        if not match:
+            continue
+        key_indent = len(match.group(1))
+        raw = match.group(2).split("#", 1)[0].strip()
+        if raw:
+            if raw.startswith("[") and raw.endswith("]"):
+                return {item.strip().strip("'\"") for item in raw[1:-1].split(",") if item.strip()}
+            return {raw.strip("'\"")}
+        items: set[str] = set()
+        for next_line in lines[idx + 1 :]:
+            stripped = next_line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            item_match = re.match(r"^(\s*)-\s+(\S+)", next_line)
+            if item_match and len(item_match.group(1)) >= key_indent:
+                items.add(item_match.group(2).split("#", 1)[0].strip().strip("'\""))
+                continue
+            break
+        return items
+    return set()
+
+
+def test_job_needs_parsing() -> None:
+    assert _job_needs("    runs-on: ubuntu-latest\n") == set()
+    assert _job_needs("    needs: build\n    runs-on: ubuntu-latest\n") == {"build"}
+    assert _job_needs("    needs: [build, 'test']\n") == {"build", "test"}
+    assert _job_needs(
+        "    needs:\n      - build-and-verify\n      - publish-pypi\n    runs-on: ubuntu-latest\n"
+    ) == {"build-and-verify", "publish-pypi"}
+    assert _job_needs("    needs:\n    - a\n    - b\n    runs-on: ubuntu-latest\n") == {"a", "b"}
 
 
 def test_uv_toml_and_pyproject_policy() -> None:
@@ -110,6 +136,10 @@ def test_readme_python_blocks_execute_and_match_outputs() -> None:
     readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     blocks = re.findall(r"```python\n(.*?)```", readme_text, flags=re.DOTALL)
     assert blocks, "Expected at least one ```python block in README.md"
+    total_arrow_comments = sum(
+        1 for block in blocks for line in block.splitlines() if line.strip().startswith("# ->")
+    )
+    checked = 0
 
     for block in blocks:
         # Execute the complete block first to ensure imports and statements run cleanly.
@@ -163,7 +193,11 @@ def test_readme_python_blocks_execute_and_match_outputs() -> None:
             if i + 1 < len(lines) and lines[i + 1].strip().startswith("# -> "):
                 expected_literal = lines[i + 1].strip().removeprefix("# -> ")
 
-            if expected_literal is not None and isinstance(node, ast.Expr):
+            if expected_literal is not None:
+                assert isinstance(node, ast.Expr), (
+                    f"`# -> ` comment must follow an expression, "
+                    f"got {type(node).__name__}: {stmt_src}"
+                )
                 actual = eval(compile(ast.Expression(node.value), "README.md", "eval"), check_ns)
                 expected = ast.literal_eval(expected_literal)
                 if os.name == "nt" and isinstance(actual, str) and isinstance(expected, str):
@@ -175,7 +209,12 @@ def test_readme_python_blocks_execute_and_match_outputs() -> None:
                 assert actual == expected, (
                     f"README mismatch for `{stmt_src}`: {actual!r} != {expected!r}"
                 )
+                checked += 1
             else:
                 exec(compile(stmt_src, "README.md", "exec"), check_ns)
 
             i += 1
+
+    assert checked == total_arrow_comments > 0, (
+        f"Verified {checked} of {total_arrow_comments} `# ->` README comments"
+    )

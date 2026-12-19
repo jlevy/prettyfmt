@@ -211,6 +211,9 @@ def test_abbrev_time_units() -> None:
     assert abbrev_time_units("2 weeks") == "2w"
     assert abbrev_time_units("3 months") == "3mo"
     assert abbrev_time_units("4 years") == "4y"
+    assert abbrev_time_units("a moment") == "a moment"
+    assert abbrev_time_units("a moment ago") == "a moment ago"
+    assert abbrev_time_units("a second and a half") == "1s and a half"
 
 
 def test_fmt_timedelta() -> None:
@@ -287,6 +290,15 @@ def test_fmt_time() -> None:
     now = dt_utc + timedelta(days=2)
     assert fmt_time(dt_utc, iso_time=False, now=now) == "2 days ago"
     assert fmt_time(dt_utc, iso_time=False, brief=True, now=now) == "2d ago"
+    # Naive datetimes are treated as UTC consistently regardless of host timezone.
+    assert (
+        fmt_time(dt_naive, iso_time=False, now=dt_naive.replace(tzinfo=UTC) + timedelta(seconds=60))
+        == "60 seconds ago"
+    )
+    assert (
+        fmt_time(dt_utc, iso_time=False, now=dt_utc.replace(tzinfo=None) + timedelta(seconds=60))
+        == "60 seconds ago"
+    )
     assert fmt_time(datetime.now(UTC) - timedelta(seconds=5), iso_time=False, brief=True).endswith(
         "s ago"
     )
