@@ -11,6 +11,36 @@ from typing import Any, TypeVar, cast
 from humanize import naturalsize, precisedelta
 from strif import abbrev_str, quote_if_needed
 
+__all__ = (
+    "DEFAULT_PUNCTUATION",
+    "KeyFilter",
+    "is_not_none",
+    "custom_key_sort",
+    "minute",
+    "hour",
+    "day",
+    "month",
+    "year",
+    "abbrev_obj",
+    "abbrev_on_words",
+    "abbrev_phrase_in_middle",
+    "abbrev_time_units",
+    "fmt_timedelta",
+    "fmt_age",
+    "fmt_time",
+    "fmt_size_human",
+    "fmt_size_dual",
+    "fmt_words",
+    "fmt_paras",
+    "fmt_lines",
+    "fmt_path",
+    "sanitize_title",
+    "sanitize_str",
+    "unicode_to_ascii",
+    "slugify_snake",
+    "slugify_kebab",
+)
+
 
 def is_not_none(value: Any) -> bool:
     """Not none value filter."""
@@ -54,12 +84,14 @@ year = 86400 * 365
 def _format_kvs(
     items: Iterable[tuple[Any, Any]],
     field_max_len: int,
+    list_max_len: int = 32,
     key_filter: KeyFilter | None = None,
     value_filter: Callable[[Any], bool] | None = None,
-    visited: set[Any] | None = None,
+    visited: set[int] | None = None,
 ) -> str:
     filtered_items: list[tuple[Any, Any]] = []
     for k, v in items:
+        item_max_len = field_max_len
         if key_filter is not None:
             if callable(key_filter):
                 max_len = key_filter(k)
@@ -67,14 +99,15 @@ def _format_kvs(
                 max_len = key_filter.get(k, None)
             if max_len is None:
                 continue
-            field_max_len = max_len
+            item_max_len = max_len
         if not value_filter or value_filter(v):
             filtered_items.append(
                 (
                     k,
                     abbrev_obj(
                         v,
-                        field_max_len,
+                        field_max_len=item_max_len,
+                        list_max_len=list_max_len,
                         key_filter=key_filter,
                         value_filter=value_filter,
                         visited=visited,
@@ -96,7 +129,7 @@ def abbrev_obj(
     list_max_len: int = 32,
     key_filter: KeyFilter | None = None,
     value_filter: Callable[[Any], bool] | None = is_not_none,
-    visited: set[Any] | None = None,
+    visited: set[int] | None = None,
 ) -> str:
     """
     Helper to print an abbreviated string version of an object, with options to
@@ -132,43 +165,80 @@ def abbrev_obj(
             )
     ```
     """
+    if list_max_len < 0:
+        raise ValueError(f"list_max_len must be >= 0, got {list_max_len}")
     if visited is None:
         visited = set()
-    if id(value) in visited:
-        return "<circular reference>"
-    visited.add(id(value))
 
     if isinstance(value, list):
         items_list = cast(list[Any], value)
-        truncated_list: list[Any] = items_list[:list_max_len] + (
-            ["…"] if len(items_list) > list_max_len else []
-        )
-        return (
-            "["
-            + ", ".join(
-                abbrev_obj(item, field_max_len, list_max_len, key_filter, value_filter, visited)
-                for item in truncated_list
-            )
-            + "]"
-        )
+        obj_id = id(items_list)
+        if obj_id in visited:
+            return "<circular reference>"
+        visited.add(obj_id)
+        try:
+            formatted_items = [
+                abbrev_obj(
+                    item,
+                    field_max_len,
+                    list_max_len,
+                    key_filter,
+                    value_filter,
+                    visited,
+                )
+                for item in items_list[:list_max_len]
+            ]
+            if len(items_list) > list_max_len:
+                formatted_items.append("…")
+            return "[" + ", ".join(formatted_items) + "]"
+        finally:
+            visited.remove(obj_id)
 
     if is_dataclass(value) and not isinstance(value, type):
-        name = type(value).__name__
-        # Could do asdict() here, but pydantic dataclasses can throw errors.
-        value_dict = {f.name: getattr(value, f.name) for f in fields(value)}
-        return (
-            f"{name}("
-            + _format_kvs(value_dict.items(), field_max_len, key_filter, value_filter, visited)
-            + ")"
-        )
+        obj_id = id(value)
+        if obj_id in visited:
+            return "<circular reference>"
+        visited.add(obj_id)
+        try:
+            name = type(value).__name__
+            # Could do asdict() here, but pydantic dataclasses can throw errors.
+            value_dict = {f.name: getattr(value, f.name) for f in fields(value)}
+            return (
+                f"{name}("
+                + _format_kvs(
+                    value_dict.items(),
+                    field_max_len,
+                    list_max_len=list_max_len,
+                    key_filter=key_filter,
+                    value_filter=value_filter,
+                    visited=visited,
+                )
+                + ")"
+            )
+        finally:
+            visited.remove(obj_id)
 
     if isinstance(value, dict):
         dict_value = cast(dict[Any, Any], value)
-        return (
-            "{"
-            + _format_kvs(dict_value.items(), field_max_len, key_filter, value_filter, visited)
-            + "}"
-        )
+        obj_id = id(dict_value)
+        if obj_id in visited:
+            return "<circular reference>"
+        visited.add(obj_id)
+        try:
+            return (
+                "{"
+                + _format_kvs(
+                    dict_value.items(),
+                    field_max_len,
+                    list_max_len=list_max_len,
+                    key_filter=key_filter,
+                    value_filter=value_filter,
+                    visited=visited,
+                )
+                + "}"
+            )
+        finally:
+            visited.remove(obj_id)
 
     if isinstance(value, Enum):
         return value.name
@@ -186,12 +256,14 @@ def abbrev_on_words(text: str, max_len: int = 64, indicator: str = "…") -> str
     (unless the first word is too long). For aesthetics, removes trailing
     punctuation from the last word.
     """
+    if max_len < 0:
+        raise ValueError(f"max_len must be >= 0, got {max_len}")
     if len(text) <= max_len:
         return text
     words = text.split()
 
-    if words and max_len and len(words[0]) > max_len:
-        return abbrev_str(words[0], max_len, indicator)
+    if words and max_len and len(_trim_trailing_punctuation(words[0])) + len(indicator) > max_len:
+        return abbrev_str(" ".join(words), max_len, indicator)
 
     while words and len(_trim_trailing_punctuation(" ".join(words))) + len(indicator) > max_len:
         words.pop()
@@ -219,6 +291,8 @@ def abbrev_phrase_in_middle(
         return ellipsis
 
     words = phrase.split()
+    if len(words) == 1:
+        return abbrev_str(words[0], max_len, ellipsis)
     prefix_tally = 0
     prefix_end_index = 0
 
@@ -256,8 +330,14 @@ def abbrev_time_units(age_str: str) -> str:
     """
     Convert humanize format to brief format.
     """
-    return (
-        age_str.replace(" microseconds", "µs")
+    # Convert "a minute" / "an hour" to "1 minute" / "1 hour" before collapsing units.
+    result = re.sub(
+        r"\ban? (?=(?:microsecond|millisecond|second|minute|hour|day|week|month|year)s?\b)",
+        "1 ",
+        age_str,
+    )
+    result = (
+        result.replace(" microseconds", "µs")
         .replace(" microsecond", "µs")
         .replace(" milliseconds", "ms")
         .replace(" millisecond", "ms")
@@ -275,9 +355,9 @@ def abbrev_time_units(age_str: str) -> str:
         .replace(" month", "mo")
         .replace(" years", "y")
         .replace(" year", "y")
-        .replace("a ", "1")  # Convert "a minute" to "1m" etc.
-        .replace(".0", "")  # Remove trailing ".0" (corner case bug in humanize)
     )
+    # Remove trailing ".0" / ".00" before a unit or end-of-string (corner case in humanize).
+    return re.sub(r"\.0+(?=\D|$)", "", result)
 
 
 def fmt_timedelta(
@@ -307,39 +387,43 @@ def fmt_timedelta(
     seconds = delta.total_seconds()
     if not sub_seconds:
         seconds = int(seconds)
+    abs_seconds = abs(seconds)
 
     # Default format
     format = "%0.0f"
 
-    if sub_seconds and seconds <= 1:
+    if sub_seconds and abs_seconds <= 1:
         suppress = []
-        if seconds < 0.001:  # Less than 1ms, use microseconds
+        if abs_seconds < 0.001:  # Less than 1ms, use microseconds
             min_unit = "microseconds"
             format = "%0.0f"
-        elif seconds < 0.1:  # Less than 100ms, use 2 decimal places
+        elif abs_seconds < 0.1:  # Less than 100ms, use 2 decimal places
             min_unit = "milliseconds"
             format = "%0.2f"
         else:  # 100ms to 1s, use 0 decimal places
             min_unit = "milliseconds"
             format = "%0.0f"
-    elif seconds <= 90:
+    elif abs_seconds <= 90:
         suppress = ["minutes"]
         min_unit = "seconds"
-    elif seconds <= 90 * minute:
+    elif abs_seconds <= 90 * minute:
         suppress = ["hours"]
         min_unit = "minutes"
-    elif seconds < 2 * day:
+    elif abs_seconds < 2 * day:
         suppress = ["days"]
         min_unit = "hours"
-    elif seconds < 2 * month:
+    elif abs_seconds < 2 * month:
         suppress = ["months"]
         min_unit = "days"
-    elif seconds < 2 * year:
+    elif abs_seconds < 2 * year:
         suppress = ["years"]
         min_unit = "months"
     else:
         suppress = []
         min_unit = "years"
+        # humanize 4.17+ leaks remainder microseconds when minimum_unit="years" and
+        # sub-day components are nonzero; humanize computes years from whole days anyway.
+        delta = timedelta(days=abs(delta).days)
 
     age = precisedelta(delta, minimum_unit=min_unit, suppress=suppress, format=format)
     if brief:
@@ -376,18 +460,21 @@ def fmt_time(
         # Format timezone name, handling UTC specially
         tzname = dt.tzname() or "UTC" if dt.tzinfo else "UTC"
         return dt.strftime("%B %d, %Y %H:%M ") + tzname
+    utc_dt = dt.astimezone(UTC) if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
     if iso_time:
-        return dt.isoformat().split(".", 1)[0] + "Z"
-    else:
-        if not now:
-            now = datetime.now(UTC)
-        return fmt_age(now.timestamp() - dt.timestamp(), brief=brief)
+        return utc_dt.isoformat(timespec="seconds").replace("+00:00", "Z")
+    utc_now = (
+        datetime.now(UTC)
+        if now is None
+        else (now.astimezone(UTC) if now.tzinfo is not None else now.replace(tzinfo=UTC))
+    )
+    return fmt_age((utc_now - utc_dt).total_seconds(), brief=brief)
 
 
 def fmt_size_human(size: int) -> str:
     """
     Format a size (typically a file size) in bytes as a human-readable string,
-    e.g. "1.2MB".
+    e.g. "11.4M".
     """
     # gnu is briefer, uses B instead of Bytes.
     return naturalsize(size, gnu=True)
@@ -396,7 +483,7 @@ def fmt_size_human(size: int) -> str:
 def fmt_size_dual(size: int, human_min: int = 10000) -> str:
     """
     Format a size in bytes in both human-readable and exact formats, e.g.
-    "1.2MB (1200000 bytes)". The human-readable format is included if the size is
+    "11.4M (12000000 bytes)". The human-readable format is included if the size is
     at least `human_min`.
     """
     if size >= human_min:
@@ -406,7 +493,7 @@ def fmt_size_dual(size: int, human_min: int = 10000) -> str:
 
 
 def fmt_words(*words: str | None, sep: str = " ") -> str:
-    """
+    r"""
     Format a list of words or phrases into a single string, with no leading or trailing
     whitespace. Empty or None values are ignored. Other whitespace including \n and \t are
     preserved. Spaces are trimmed only when they would yield a double space due to
@@ -422,7 +509,7 @@ def fmt_words(*words: str | None, sep: str = " ") -> str:
     fmt_words("Hello", " ", "world!") == "Hello world!"
     fmt_words("\nHello\n", "world!\n") == "\nHello\n world!\n"
     fmt_words("Hello", " ", "world!", sep="|") == "Hello| |world!"
-    fmt_words("Hello", "John ", "world!", sep=", ") == "Hello, John, world!"
+    fmt_words("Hello", "John", "world!", sep=", ") == "Hello, John, world!"
     ```
     """
     # Filter out Nones and empty strings.
@@ -463,7 +550,7 @@ def fmt_lines(
     values: Iterable[Any], prefix: str = "    ", line_break: str = "\n", max: int = 0
 ) -> str:
     """
-    Simple of values one per line, optionally prefixed or indented. If `max` is set,
+    Format values one per line, optionally prefixed or indented. If `max` is set,
     cap at that number of items and indicate how many more were omitted.
     """
     values = list(values)
@@ -512,7 +599,7 @@ def fmt_path(
     return quote_if_needed(str(path))
 
 
-DEFAULT_PUNCTUATION = ",./:;'!?/@%&()+…–—-"
+DEFAULT_PUNCTUATION = ",./:;'!?@%&()+…–—-"
 
 
 def sanitize_title(
@@ -527,11 +614,11 @@ def sanitize_title(
     # Note \w and \d should now be pretty good for common Unicode letters and digits.
     # If we had the regex package on hand we could use \p{L}\p{N} instead of \w\d
     # but probably not worth the import.
-    forbidden_chars = re.escape(allowed_chars)
+    escaped_allowed = re.escape(allowed_chars)
     if "_" in allowed_chars:
-        new_text = re.sub(r"([^\w\d" + forbidden_chars + "])+", space_replacement, text)
+        new_text = re.sub(r"([^\w\d" + escaped_allowed + "])+", space_replacement, text)
     else:
-        new_text = re.sub(r"(_|[^\w\d" + forbidden_chars + "])+", space_replacement, text)
+        new_text = re.sub(r"(_|[^\w\d" + escaped_allowed + "])+", space_replacement, text)
     return new_text.strip(space_replacement)
 
 

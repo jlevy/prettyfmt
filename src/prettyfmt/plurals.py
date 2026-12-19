@@ -1,6 +1,11 @@
 from functools import cache
 from typing import Any
 
+__all__ = (
+    "plural",
+    "fmt_count_items",
+)
+
 
 @cache
 def get_pluralizer() -> Any:
