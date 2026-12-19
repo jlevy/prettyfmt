@@ -5,7 +5,7 @@ title: "Layer 1: Set up tbd (prefix pf) and agent policy grants"
 kind: task
 status: in_progress
 priority: 1
-version: 3
+version: 5
 delegate: antigravity-3f8bcc29@spud10.local
 labels: []
 dependencies:
@@ -15,6 +15,10 @@ parent_id: is-01ma28brm8y3amhgy502d2wfcr
 hold: null
 hold_until: null
 created_at: 2026-12-17T15:01:36.815Z
-updated_at: 2026-12-17T15:01:39.061Z
+updated_at: 2026-12-19T14:30:29.741Z
 started_at: 2026-12-17T15:01:39.060Z
 ---
+
+## Notes
+
+PR #3 (https://github.com/jlevy/prettyfmt/pull/3, d71ed43) open in stack #5; 4/4 CI green; Metabrowser guide verified (state=ready, bad_refs=0).
