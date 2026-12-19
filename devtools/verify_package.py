@@ -138,7 +138,7 @@ def smoke_test_wheel(wheel_path: Path, expected_version: str) -> None:
     with tempfile.TemporaryDirectory(prefix="prettyfmt-pkg-smoke-") as tmp_str:
         tmp_dir = Path(tmp_str)
         venv_dir = tmp_dir / "venv"
-        venv.create(venv_dir, with_pip=False, clear=True)
+        venv.create(venv_dir, with_pip=False, clear=True, symlinks=(os.name != "nt"))
         venv_python = (
             venv_dir / "Scripts" / "python.exe" if os.name == "nt" else venv_dir / "bin" / "python"
         )
