@@ -3,9 +3,9 @@ type: is
 id: is-01ma28brxgkk5vvxzvgs3znfy4
 title: "Layer 1: Set up tbd (prefix pf) and agent policy grants"
 kind: task
-status: in_progress
+status: closed
 priority: 1
-version: 5
+version: 6
 delegate: antigravity-3f8bcc29@spud10.local
 labels: []
 dependencies:
@@ -14,9 +14,14 @@ dependencies:
 parent_id: is-01ma28brm8y3amhgy502d2wfcr
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-17T15:01:36.815Z
-updated_at: 2026-12-19T14:30:29.741Z
+updated_at: 2026-12-19T16:28:43.105Z
 started_at: 2026-12-17T15:01:39.060Z
+closed_at: 2026-12-19T16:28:43.105Z
+close_reason: "Merged PR #3 into main via Stack #5 (21b0408)"
+resolution: null
+duplicate_of: null
 ---
 
 ## Notes

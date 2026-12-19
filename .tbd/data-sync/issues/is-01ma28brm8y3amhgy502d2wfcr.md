@@ -3,9 +3,9 @@ type: is
 id: is-01ma28brm8y3amhgy502d2wfcr
 title: "Upgrade prettyfmt: strif>=3.2.0, simple-modern-uv v0.6.0, core fixes, and test/doc overhaul"
 kind: epic
-status: in_progress
+status: closed
 priority: 1
-version: 10
+version: 11
 delegate: antigravity-3f8bcc29@spud10.local
 labels: []
 dependencies: []
@@ -20,7 +20,12 @@ child_order_hints:
   - is-01ma7h3r6f15a2ek06a9q4qrbd
 hold: null
 hold_until: null
+review: null
 created_at: 2026-12-17T15:01:36.519Z
-updated_at: 2026-12-19T16:10:43.278Z
+updated_at: 2026-12-19T16:28:44.321Z
 started_at: 2026-12-17T15:01:38.788Z
+closed_at: 2026-12-19T16:28:44.321Z
+close_reason: "Stack #5 (#3-#7) reviewed, merged to main (040fbb3), and prettyfmt v0.5.0 published to PyPI and GitHub Releases"
+resolution: null
+duplicate_of: null
 ---
