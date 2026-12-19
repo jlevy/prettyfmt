@@ -331,7 +331,11 @@ def abbrev_time_units(age_str: str) -> str:
     Convert humanize format to brief format.
     """
     # Convert "a minute" / "an hour" to "1 minute" / "1 hour" before collapsing units.
-    result = re.sub(r"\ban? ", "1 ", age_str)
+    result = re.sub(
+        r"\ban? (?=(?:microsecond|millisecond|second|minute|hour|day|week|month|year)s?\b)",
+        "1 ",
+        age_str,
+    )
     result = (
         result.replace(" microseconds", "µs")
         .replace(" microsecond", "µs")
@@ -456,13 +460,15 @@ def fmt_time(
         # Format timezone name, handling UTC specially
         tzname = dt.tzname() or "UTC" if dt.tzinfo else "UTC"
         return dt.strftime("%B %d, %Y %H:%M ") + tzname
+    utc_dt = dt.astimezone(UTC) if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
     if iso_time:
-        utc_dt = dt.astimezone(UTC) if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
         return utc_dt.isoformat(timespec="seconds").replace("+00:00", "Z")
-    else:
-        if not now:
-            now = datetime.now(UTC)
-        return fmt_age(now.timestamp() - dt.timestamp(), brief=brief)
+    utc_now = (
+        datetime.now(UTC)
+        if now is None
+        else (now.astimezone(UTC) if now.tzinfo is not None else now.replace(tzinfo=UTC))
+    )
+    return fmt_age((utc_now - utc_dt).total_seconds(), brief=brief)
 
 
 def fmt_size_human(size: int) -> str:
