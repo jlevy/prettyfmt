@@ -1,8 +1,9 @@
 from functools import cache
+from typing import Any
 
 
 @cache
-def get_pluralizer():
+def get_pluralizer() -> Any:
     """
     Faster lazy import for pluralizer.
     `pluralizer` is just a few hundred lines of code and fine for common English usage.
@@ -18,7 +19,7 @@ def plural(word: str, count: int | None = None) -> str:
     """
     Pluralize or singularize a word based on the count.
     """
-    return get_pluralizer().pluralize(word, count=count)  # pyright: ignore
+    return str(get_pluralizer().pluralize(word, count=count))
 
 
 def fmt_count_items(count: int, name: str | None = "item") -> str:
@@ -28,4 +29,4 @@ def fmt_count_items(count: int, name: str | None = "item") -> str:
     """
     if not name or not name.strip():
         return str(count)
-    return f"{count} {plural(name, count)}"  # pyright: ignore
+    return f"{count} {plural(name, count)}"

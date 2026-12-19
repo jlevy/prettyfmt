@@ -69,18 +69,26 @@ This project uses [uv](https://docs.astral.sh/uv/) for Python and dependency man
 The `Makefile` wraps the common commands:
 
 ```bash
-make install         # uv sync --all-extras --dev
-make lint            # codespell, ruff check --fix, ruff format, basedpyright
-make test            # uv run pytest
-make build           # uv build
+make install         # uv sync --all-extras --all-groups (install all deps into .venv)
+make install-locked  # uv sync --locked --all-extras --all-groups
+make lint            # auto-format and lint: codespell, ruff check --fix, ruff format, basedpyright
+make lint-check      # check-only variant, matching CI (fails instead of fixing)
+make test            # uv run --locked pytest
+make check           # verify-only handoff gate: uv lock --check, locked lint-check, and pytest
+make build           # locked, non-isolated, offline uv build (wheel and sdist)
+make verify-package  # build + verify sdist hygiene, sdist pytest, wheel contents, and clean-venv smoke test
 ```
+
+Or call uv directly with the checked-in configuration:
+`UV_CONFIG_FILE="$PWD/uv.toml" uv run pytest tests/test_prettyfmt.py` or
+`UV_CONFIG_FILE="$PWD/uv.toml" uv add --dev some-package`.
 
 ## Architecture Overview
 
 `prettyfmt` is a small Python output-formatting and abbreviation library under
 `src/prettyfmt/`:
 
-- `src/prettyfmt/__init__.py`: Public package exports (`__all__`).
+- `src/prettyfmt/__init__.py`: Public package exports (`__all__`, `__version__`).
 - `src/prettyfmt/prettyfmt.py`: Object/text abbreviation (`abbrev_obj`,
   `abbrev_on_words`, `abbrev_phrase_in_middle`), duration/age/timestamp/size/path
   formatters, and title/slug helpers.
@@ -90,10 +98,40 @@ make build           # uv build
 ## Conventions
 
 - **Layout**: `src/` layout; code in `src/prettyfmt/`, tests in `tests/`.
-- **Lint/format**: ruff (line length 100), codespell, and
-  [basedpyright](https://docs.basedpyright.com/).
-- **Versioning**: dynamic git-tag versioning via `uv-dynamic-versioning`; never edit a
+- **Python**: 3.11+ only; use modern typing (`X | None`, built-in generics, full return
+  annotations).
+- **Exports**: Every public symbol must be listed in both its submodule’s `__all__` and
+  `src/prettyfmt/__init__.py`.
+- **Lint/format**: ruff (line length 100) plus codespell; type checking is
+  [basedpyright](https://docs.basedpyright.com/). Tool settings live in
+  `pyproject.toml`; project-owned uv settings live in `uv.toml`. Run `make check` before
+  handing off changes.
+- **Dependencies**: add with `UV_CONFIG_FILE="$PWD/uv.toml" uv add` (runtime) or
+  `UV_CONFIG_FILE="$PWD/uv.toml" uv add --dev` (dev); `uv.toml` enforces the 14-day
+  cool-off for third-party packages (`[exclude-newer-package]` exempts first-party
+  `strif`). Keep any approved third-party fresh-release exception package-scoped in
+  `uv.toml` via `exclude-newer-package`. Commit `uv.lock`. Don’t use pip, poetry, or
+  `requirements.txt`.
+- **Versioning**: the version comes from git tags via dynamic versioning; never edit a
   version number in `pyproject.toml`.
+- **Publishing**: releases are published to PyPI by tagging `vX.Y.Z` on `main` (see
+  `docs/publishing.md`).
+
+See [docs/development.md](docs/development.md) for full developer workflows.
+
+## Template Maintenance
+
+This project was built from
+[simple-modern-uv](https://github.com/jlevy/simple-modern-uv).
+Routine project work uses the instructions above; do not fetch the upstream template for
+every task.
+
+For toolchain changes, selective adoption of another template feature, or a Copier
+update, use the portable
+[simple-modern-uv skill](https://github.com/jlevy/simple-modern-uv/tree/main/skills/simple-modern-uv).
+It preserves project-specific choices and distinguishes selective changes from full
+template management.
+`.copier-answers.yml` records this project’s update lineage.
 
 <!-- This document follows common-doc-guidelines.md.
 See github.com/jlevy/practical-prose and review guidelines before editing.

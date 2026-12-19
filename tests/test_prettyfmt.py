@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath
 
 from prettyfmt import (
     abbrev_obj,
@@ -12,6 +12,7 @@ from prettyfmt import (
     hour,
     minute,
     month,
+    quote_if_needed,
     sanitize_str,
     sanitize_title,
     slugify_kebab,
@@ -147,12 +148,12 @@ def test_sanitize_title() -> None:
 def test_dataclass() -> None:
     @dataclass
     class MyThing:
-        file_path: Path
+        file_path: PurePath
         title: str
         url: str
         body: str
 
-        def __str__(self) -> str:  # pyright: ignore[reportImplicitOverride]
+        def __str__(self) -> str:
             return abbrev_obj(
                 self,
                 # Put an abbreviated title first, then the file path, then the url.
@@ -165,7 +166,7 @@ def test_dataclass() -> None:
 
     s = str(
         MyThing(
-            Path("~/1234567890/abc"),
+            PurePosixPath("~/1234567890/abc"),
             "Hello, World!",
             "https://example.com",
             "This should be skipped.",
@@ -190,8 +191,11 @@ def test_fmt_path() -> None:
     home = Path.home()
 
     # Test absolute path gets quoted properly
+    assert fmt_path("/tmp/my test file.txt", resolve=False) == "'/tmp/my test file.txt'"
     abs_path_with_spaces = Path("/tmp/my test file.txt")
-    assert fmt_path(abs_path_with_spaces, resolve=False) == "'/tmp/my test file.txt'"
+    assert fmt_path(abs_path_with_spaces, resolve=False) == quote_if_needed(
+        str(abs_path_with_spaces)
+    )
 
     # Test rel_to_cwd parameter
     # Create a path that's within the current directory
@@ -203,29 +207,27 @@ def test_fmt_path() -> None:
 
     # When rel_to_cwd is False and use_tilde=False, should show as absolute
     absolute_path = fmt_path(abs_file, rel_to_cwd=False, use_tilde=False)
-    assert rel_file in absolute_path
-    assert absolute_path.startswith("/")  # Should be absolute path
+    assert absolute_path == quote_if_needed(str(abs_file.resolve()))
 
     # Test use_tilde parameter
     # Create a path within the home directory
-    home_rel_path = "Documents/test_file.txt"
+    home_rel_path = Path("Documents") / "test_file.txt"
     home_abs_path = home / home_rel_path
 
     # When use_tilde is True, should use ~
     tilde_path = fmt_path(home_abs_path, use_tilde=True, rel_to_cwd=False)
-    assert tilde_path.startswith("~/")
-    assert home_rel_path in tilde_path
+    assert tilde_path == quote_if_needed(str(Path("~") / home_rel_path))
 
     # When use_tilde is False, should show as absolute
     home_path_str = fmt_path(home_abs_path, use_tilde=False, rel_to_cwd=False)
-    assert home_path_str.startswith("/")
+    assert home_path_str == quote_if_needed(str(home_abs_path.resolve()))
     assert not home_path_str.startswith("~")
-    assert str(home.name) in home_path_str
 
     # Test path with spaces in home directory
-    home_path_spaces = home / "Documents/my test file.txt"
+    home_path_spaces_rel = Path("Documents") / "my test file.txt"
+    home_path_spaces = home / home_path_spaces_rel
     tilde_path = fmt_path(home_path_spaces, use_tilde=True, rel_to_cwd=False)
-    assert "~/Documents/my test file.txt" in tilde_path
+    assert tilde_path == quote_if_needed(str(Path("~") / home_path_spaces_rel))
 
     # Test priority - rel_to_cwd should take precedence over use_tilde
     # First, make sure we're testing a path within the current directory
@@ -236,17 +238,18 @@ def test_fmt_path() -> None:
     assert rel_path == "priority_test_cwd.txt"
 
     # If the current directory happens to be inside the home directory, we can do additional tests
-    if str(cwd).startswith(str(home)):
+    if cwd.resolve().is_relative_to(home.resolve()):
         # CWD is within home directory
         test_in_home = cwd / "priority_test_home.txt"
 
         # When rel_to_cwd=False, use_tilde=True, should use tilde notation
         home_tilde_path = fmt_path(test_in_home, rel_to_cwd=False, use_tilde=True)
-        assert home_tilde_path.startswith("~/")
+        expected_tilde = Path("~") / test_in_home.resolve().relative_to(home.resolve())
+        assert home_tilde_path == quote_if_needed(str(expected_tilde))
 
         # When both flags are False, should be absolute path
         abs_path = fmt_path(test_in_home, rel_to_cwd=False, use_tilde=False)
-        assert abs_path.startswith("/")
+        assert abs_path == quote_if_needed(str(test_in_home.resolve()))
         assert not abs_path.startswith("~")
 
 

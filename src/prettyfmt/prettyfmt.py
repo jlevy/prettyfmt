@@ -2,11 +2,11 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import fields, is_dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from textwrap import indent
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from humanize import naturalsize, precisedelta
 from strif import abbrev_str, quote_if_needed
@@ -139,8 +139,9 @@ def abbrev_obj(
     visited.add(id(value))
 
     if isinstance(value, list):
-        truncated_list: list[Any] = value[:list_max_len] + (
-            ["…"] if len(value) > list_max_len else []  # pyright: ignore
+        items_list = cast(list[Any], value)
+        truncated_list: list[Any] = items_list[:list_max_len] + (
+            ["…"] if len(items_list) > list_max_len else []
         )
         return (
             "["
@@ -162,8 +163,11 @@ def abbrev_obj(
         )
 
     if isinstance(value, dict):
+        dict_value = cast(dict[Any, Any], value)
         return (
-            "{" + _format_kvs(value.items(), field_max_len, key_filter, value_filter, visited) + "}"  # pyright: ignore
+            "{"
+            + _format_kvs(dict_value.items(), field_max_len, key_filter, value_filter, visited)
+            + "}"
         )
 
     if isinstance(value, Enum):
@@ -295,10 +299,10 @@ def fmt_timedelta(
     """
     if isinstance(value, float) or isinstance(value, int):
         delta = timedelta(seconds=value)
-    elif isinstance(value, timedelta):
+    elif isinstance(value, timedelta):  # pyright: ignore[reportUnnecessaryIsInstance]
         delta = value
     else:
-        raise ValueError(f"Expected float or timedelta, got {type(value)}: {value}")
+        raise ValueError(f"Expected float or timedelta, got {type(value)}: {value}")  # pyright: ignore[reportUnreachable]
 
     seconds = delta.total_seconds()
     if not sub_seconds:
@@ -376,7 +380,7 @@ def fmt_time(
         return dt.isoformat().split(".", 1)[0] + "Z"
     else:
         if not now:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
         return fmt_age(now.timestamp() - dt.timestamp(), brief=brief)
 
 
@@ -547,7 +551,7 @@ def unicode_to_ascii(text: str) -> str:
     """
     import text_unidecode as unidecode
 
-    return unidecode.unidecode(unicodedata.normalize("NFKD", text))  # pyright: ignore
+    return str(unidecode.unidecode(unicodedata.normalize("NFKD", text)))  # pyright: ignore[reportUnknownMemberType]
 
 
 def slugify_snake(text: str, ascii: bool = False) -> str:
