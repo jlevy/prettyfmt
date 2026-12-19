@@ -26,6 +26,9 @@ Now you can use uv to install a current Python environment:
 uv python install 3.15 # Or pick another version (3.11–3.15).
 ```
 
+Python 3.10 reached end of life; `prettyfmt==0.4.1` is the last release supporting
+Python 3.10.
+
 <!-- This document follows common-doc-guidelines.md.
 See github.com/jlevy/practical-prose and review guidelines before editing.
 -->
