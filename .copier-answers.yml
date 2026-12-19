@@ -1,9 +1,11 @@
 # Changes here will be overwritten by Copier. Do not edit manually.
-_commit: v0.2.5
+_commit: v0.6.0
 _src_path: gh:jlevy/simple-modern-uv
 package_author_email: joshua@cal.berkeley.edu
 package_author_name: Joshua Levy
 package_description: A tiny library to make your outputs more beautiful
 package_github_org: jlevy
+package_license: MIT
 package_module: prettyfmt
 package_name: prettyfmt
+publish_to_pypi: true

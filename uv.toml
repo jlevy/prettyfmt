@@ -1,0 +1,10 @@
+# Keep resolution-affecting settings project-owned. The Makefile and CI select this
+# file explicitly so user- or system-level uv settings cannot make uv.lock nonportable.
+required-version = ">=0.13.10,<0.14"
+exclude-newer = "14 days"
+
+# First-party jlevy packages are exempt from the third-party 14-day cool-off.
+# Keep any reviewed third-party fresh-release exception package-specific and time-bounded,
+# for example: `package-name = "YYYY-MM-DDTHH:MM:SSZ"`.
+[exclude-newer-package]
+strif = false

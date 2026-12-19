@@ -1,4 +1,3 @@
-
 # ---- Project Info and Dependencies ----
 
 [project.urls]
@@ -10,13 +9,15 @@ Repository = "https://github.com/jlevy/prettyfmt"
 name = "prettyfmt"
 description = "A tiny library to make your outputs more beautiful"
 authors = [
-    { name="Joshua Levy", email="joshua@cal.berkeley.edu" },
+    { name = "Joshua Levy", email = "joshua@cal.berkeley.edu" },
 ]
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10,<4.0"
+requires-python = ">=3.11,<4.0"
 dynamic = ["version"]
 
+# https://pypi.org/classifiers/
+# Adjust as needed:
 classifiers = [
     # Adjust as needed:
     "Development Status :: 4 - Beta",
@@ -25,10 +26,11 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Typing :: Typed",
     # Include this to avoid accidentally publishing to PyPI:
     # "Private :: Do Not Upload",
@@ -38,7 +40,7 @@ classifiers = [
 # ---- Main dependencies ----
 
 dependencies = [
-    "strif>=3.0.1",
+    "strif>=3.2.0",
     "humanize>=4.11.0",
     "text-unidecode>=1.3",
     "pluralizer>=1.2.0",
@@ -48,13 +50,19 @@ dependencies = [
 # ---- Dev dependencies ----
 
 [dependency-groups]
+build = [
+    "hatchling==1.33.0",
+    "uv-dynamic-versioning==0.14.1",
+]
 dev = [
-    "pytest>=8.3.5",
-    "ruff>=0.11.0",
-    "codespell>=2.4.1",
-    "rich>=13.9.4",
-    "basedpyright>=1.28.2",
-    "funlog>=0.2.0",
+    "pytest>=9.2.0",
+    "pytest-sugar>=1.1.1",
+    "ruff>=0.17.6",
+    "codespell>=2.4.3",
+    "rich>=15.0.0",
+    "basedpyright>=1.40.2",
+    "funlog>=0.2.1",
+    "packaging>=26.4",
 ]
 
 # [project.scripts]
@@ -67,7 +75,7 @@ dev = [
 # https://github.com/ninoseki/uv-dynamic-versioning/
 
 [build-system]
-requires = ["hatchling", "uv-dynamic-versioning"]
+requires = ["hatchling==1.33.0", "uv-dynamic-versioning==0.14.1"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
@@ -85,16 +93,34 @@ bump = true
 # The source location for the package.
 packages = ["src/prettyfmt"]
 
+[tool.hatch.build.targets.sdist]
+# Publish source, library tests, and user-facing documentation without repository-management
+# files (workflows, agent integrations, Makefile, devtools) or repo-only verifier tests.
+include = [
+    "/src",
+    "/tests",
+    "/docs",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]
+exclude = [
+    "/tests/test_verify_package.py",
+    "/tests/test_docs_and_workflows.py",
+]
 
-# ---- Settings ----
+
+# ---- Tool Settings ----
 
 [tool.ruff]
 # Set as desired, typically 88 (black standard) or 100 (wide).
 line-length = 100
+# Flowmark owns Markdown formatting; Ruff owns Python source formatting.
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
-# See: https://docs.astral.sh/ruff/rules/
 select = [
+    # See: https://docs.astral.sh/ruff/rules/
     # Basic list from: https://docs.astral.sh/ruff/linter/#rule-selection
     "E", # https://docs.astral.sh/ruff/rules/#error-e
     "F", # https://docs.astral.sh/ruff/rules/#pyflakes-f
@@ -106,11 +132,10 @@ select = [
     # "Q" # https://docs.astral.sh/ruff/rules/#flake8-quotes-q
     # "COM" # https://docs.astral.sh/ruff/rules/#flake8-commas-com
     # "SIM", # https://docs.astral.sh/ruff/rules/#flake8-simplify-sim
-
 ]
 ignore = [
+    # Disable some rules that are overly pedantic. Add/remove as desired:
     "E501", # https://docs.astral.sh/ruff/rules/line-too-long/
-    "E402", # https://docs.astral.sh/ruff/rules/module-import-not-at-top-of-file/
     "E731", # https://docs.astral.sh/ruff/rules/lambda-assignment/
     # We use both ruff formatter and linter so some rules should always be disabled.
     # See: https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
@@ -129,32 +154,44 @@ ignore = [
     "ISC002", # https://docs.astral.sh/ruff/rules/multi-line-implicit-string-concatenation/
 ]
 
+[tool.basedpyright]
 # BasedPyright currently seems like the best type checker option, much faster
 # than mypy and with a good extension for VSCode/Cursor.
 # https://marketplace.visualstudio.com/items?itemName=detachhead.basedpyright
 # https://docs.basedpyright.com/latest/configuration/config-files/#sample-pyprojecttoml-file
-[tool.basedpyright]
 include = ["src", "tests", "devtools"]
-# Make ignoring type warnings easier:
-reportIgnoreCommentWithoutRule = false
-reportUnnecessaryTypeIgnoreComment = false
-# A few typically noisy warnings, comment/uncomment as desired:
+pythonVersion = "3.11"
+# Fail CI on bare `# pyright: ignore` comments (missing rule name) or obsolete ones:
+reportIgnoreCommentWithoutRule = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+# By default BasedPyright is very strict, so you almost certainly want to disable
+# some of the rules.
+# A few typically noisy warnings are disabled below.
+# How many you enable is up to you. The first few are off by default, but you can
+# comment/uncomment these as desired:
 reportMissingTypeStubs = false
 reportUnusedCallResult = false
-# reportMissingImports = false
-reportUnnecessaryIsInstance = false
-reportUnreachable = false
 reportAny = false
 reportExplicitAny = false
-reportUnknownVariableType = false
+reportImplicitStringConcatenation = false
+# Python 3.11 lacks typing.override; avoid requiring typing_extensions just for @override.
+reportImplicitOverride = false
+# reportPrivateImportUsage = false
+# reportPrivateLocalImportUsage = false
+# reportMissingImports = false
+# reportUnnecessaryIsInstance = false
+# reportUnreachable = false
+# reportUnknownVariableType = false
 # reportUnknownArgumentType = false
 
-
 [tool.codespell]
+# Add here as needed:
 # ignore-words-list = "foo,bar"
 # skip = "foo.py,bar.py"
 
 [tool.pytest.ini_options]
+# Delete a passing run's temp files when it ends; keep only failing tests'.
+tmp_path_retention_policy = "failed"
 python_files = ["*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
