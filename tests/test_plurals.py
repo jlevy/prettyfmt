@@ -1,7 +1,7 @@
-from prettyfmt.plurals import fmt_count_items, plural
+from prettyfmt import fmt_count_items, plural
 
 
-def test_plural():
+def test_plural() -> None:
     assert plural("banana", 2) == "bananas"
     assert plural("banana", 1) == "banana"
     assert plural("banana", 0) == "bananas"
@@ -12,8 +12,10 @@ def test_plural():
     assert plural("", 2) == ""
 
 
-def test_fmt_count_items():
+def test_fmt_count_items() -> None:
     assert fmt_count_items(2, "banana") == "2 bananas"
     assert fmt_count_items(1, "banana") == "1 banana"
     assert fmt_count_items(0, "banana") == "0 bananas"
     assert fmt_count_items(2, "") == "2"
+    assert fmt_count_items(2, "   ") == "2"
+    assert fmt_count_items(2, None) == "2"
